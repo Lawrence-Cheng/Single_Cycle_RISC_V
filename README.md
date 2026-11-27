@@ -17,16 +17,82 @@ This was Homework 2 of the Digital System Design course (Spring 2026) at Nationa
 
 The core follows the textbook single-cycle datapath. Every instruction is fetched, decoded, executed, and written back within one clock cycle.
 
+```mermaid
+flowchart LR
+    subgraph FETCH [Fetch]
+        PC[PC]
+        IROM[(Instruction ROM)]
+        ECI[endian_converter]
+    end
+    subgraph DECODE [Decode]
+        CTRL[Control]
+        RF[Register_File]
+        IMM[Imm_Gen]
+        ALUC[ALU_Control]
+    end
+    subgraph EXECUTE [Execute]
+        MUXA{{MUX: ALUSrc}}
+        ALU[ALU]
+    end
+    subgraph MEMORY [Memory]
+        ECW[endian_converter]
+        DMEM[(Data memory)]
+        ECR[endian_converter]
+    end
+    subgraph WRITEBACK [Write back]
+        MUXM{{MUX: MemtoReg}}
+        MUXW{{MUX: Jal or Jalr}}
+    end
+    subgraph NEXTPC [Next PC]
+        ADD4[Adder: PC + 4]
+        ADDI[Adder: PC + imm]
+        JALR[Operator_for_Jalr]
+        C2M[Control_to_MUX]
+        MUXB{{MUX: branch or jal}}
+        MUXP{{MUX: Jalr}}
+    end
+
+    PC -- mem_addr_I --> IROM
+    IROM -- mem_rdata_I --> ECI
+    ECI -- opcode --> CTRL
+    ECI -- rs1, rs2, rd --> RF
+    ECI --> IMM
+    ECI -- opcode, funct3, funct7 --> ALUC
+
+    RF -- Read data 1 --> ALU
+    RF -- Read data 2 --> MUXA
+    IMM --> MUXA
+    MUXA --> ALU
+    ALUC -- 4-bit operation --> ALU
+
+    ALU -- mem_addr_D --> DMEM
+    RF -- Read data 2 --> ECW
+    ECW -- mem_wdata_D --> DMEM
+    CTRL -- mem_wen_D --> DMEM
+    DMEM -- mem_rdata_D --> ECR
+
+    ECR --> MUXM
+    ALU --> MUXM
+    MUXM --> MUXW
+    ADD4 --> MUXW
+    MUXW -- Write data --> RF
+
+    PC --> ADD4
+    PC --> ADDI
+    IMM --> ADDI
+    RF -- Read data 1 --> JALR
+    IMM --> JALR
+    ALU -- Zero --> C2M
+    CTRL -- Branch, Jal --> C2M
+    C2M --> MUXB
+    ADD4 --> MUXB
+    ADDI --> MUXB
+    MUXB --> MUXP
+    JALR --> MUXP
+    MUXP -- next PC --> PC
 ```
-            +----+     +-----------------+     +---------------+     +-----+
- next PC -->| PC |---->| Instruction ROM |---->| Register File |---->| ALU |--> Data Memory
-            +----+     +-----------------+     +---------------+     +-----+
-               |               |                       ^                |
-               |               +--> Control            |                |
-               |               +--> Imm Gen            +--- write-back -+
-               |               +--> ALU Control
-               +--> PC + 4, PC + imm, (rs1 + imm) & ~1 --> next PC
-```
+
+Boxes are modules in `RISC-V/submodules/`, hexagons are multiplexers, and cylinders are the memories outside the core.
 
 ### Modules
 
